@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block titulo %}IVA {{ c|periodo }}{% endblock %}
+{% block contenido %}
+<ol class="pasos"><li class="hecho">1. Mes y archivos</li><li class="hecho">2. Revisión y datos del contador</li><li class="actual">3. Resultado</li></ol>
+
+<section class="encabezado">
+  <div>
+    <h1>IVA de {{ (c|periodo)|lower }}</h1>
+    <p class="sub">Calculado el {{ c.creado_en.strftime('%d/%m/%Y a las %H:%M') }}{% if c.usuario %} por {{ c.usuario }}{% endif %}
+      {% if c.definitivo %}. <span class="definitivo">Definitivo</span>{% endif %}</p>
+  </div>
+  <div class="botones">
+    <a class="boton grande" href="{{ url_for('descargar', cid=c.id) }}">Descargar PT IVA (Excel)</a>
+    {% if es_windows %}
+    <form method="post" action="{{ url_for('abrir', cid=c.id) }}"><button class="boton secundario" name="que" value="excel">Abrir en Excel</button></form>
+    <form method="post" action="{{ url_for('abrir', cid=c.id) }}"><button class="boton secundario" name="que" value="carpeta">Abrir carpeta</button></form>
+    {% endif %}
+  </div>
+</section>
+
+<div class="estado {{ 'estado-ok' if c.todo_ok else 'estado-mal' }}">
+  {% if c.todo_ok %}
+    <strong>Todo cuadra.</strong> Las {{ c.verificaciones|length }} verificaciones salieron bien; el resultado se puede enviar al contador.
+  {% else %}
+    {% set malas = c.verificaciones|rejectattr('ok')|list %}
+    <strong>Hay {{ malas|length }} alerta{{ 's' if malas|length != 1 }}.</strong> Revisa abajo qué hacer antes de usar el resultado.
+  {% endif %}
+</div>
+
+{% set cargo_mes = c.saldo_mes is not none and c.saldo_mes > 0 %}
+{% set cargo_final = c.saldo_final is not none and c.saldo_final > 0 %}
+<div class="hoja cedula">
+  <table class="cedula-tabla">
+    <caption>Resumen del PT IVA</caption>
+    <tbody>
+      <tr><th scope="row">IVA trasladado</th><td class="celda">IVA10!H122</td>
+          <td class="num">{{ c.iva_trasladado|pesos }}</td><td></td></tr>
+      <tr><th scope="row">IVA acreditable</th><td class="celda">IVA10!N10</td>
+          <td class="num">{{ c.iva_acreditable|pesos }}</td><td></td></tr>
+      <tr class="subtotal"><th scope="row">Saldo del mes, antes de acreditar</th><td class="celda">IVA10!O118</td>
+          <td class="num {{ 'cargo' if cargo_mes else 'favor' }}">{{ (c.saldo_mes|abs if c.saldo_mes is not none else none)|pesos }}</td>
+          <td class="sentido">{{ 'a cargo' if cargo_mes else 'a favor' }}</td></tr>
+      <tr><th scope="row">Saldo a favor acreditado</th><td class="celda"></td>
+          <td class="num">{{ c.acreditado|pesos }}</td><td></td></tr>
+      <tr class="total"><th scope="row">Saldo final</th><td class="celda">IVA10!O131</td>
+          <td class="num {{ 'cargo' if cargo_final else 'favor' }}">{{ (c.saldo_final|abs if c.saldo_final is not none else none)|pesos }}</td>
+          <td class="sentido">{{ 'a cargo' if cargo_final else 'a favor' }}</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="columnas">
+  <div class="tarjeta">
+    <h2>Verificaciones</h2>
+    <table class="tabla compacta">
+      <thead><tr><th>#</th><th>Qué se revisa</th><th class="num">Diferencia</th><th>Estado</th></tr></thead>
+      <tbody>
+      {% for v in c.verificaciones %}
+        <tr class="{{ '' if v.ok else 'fila-mal' }}">
+          <td>{{ v.numero }}</td>
+          <td>{{ v.descripcion }}
+            {% if not v.ok %}{% set n = v.numero|int(0) %}{% if ayuda.get(n) %}<div class="que-hacer">Qué hacer: {{ ayuda[n] }}</div>{% endif %}{% endif %}</td>
+          <td class="num">{{ v.diferencia|pesos }}</td>
+          <td><span class="tick {{ 'ok' if v.ok else 'mal' }}">{{ '✓' if v.ok else '✗' }} {{ v.estado }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div>
+    <div class="tarjeta">
+      <h2>Datos del contador usados</h2>
+      <dl class="datos">
+        <dt>Remanente al inicio del mes</dt><dd>{{ c.remanente_inicio|pesos }}</dd>
+        <dt>Saldo a favor acreditado</dt><dd>{{ c.acreditado|pesos }}</dd>
+        <dt>Máximo que se puede acreditar</dt><dd>{{ c.sugerencia_acreditar|pesos }}</dd>
+        <dt>Ajuste DR 59 + DR 67</dt><dd>{{ c.ajuste_l57|pesos }}</dd>
+        <dt>Remanente al cierre (para el mes siguiente)</dt><dd><strong>{{ c.remanente_cierre|pesos }}</strong></dd>
+      </dl>
+      {% if c.notas %}<p class="gris">Notas: {{ c.notas }}</p>{% endif %}
+
+      <details class="ayuda" {{ 'open' if (c.sugerencia_acreditar or 0) > 0 and (c.acreditado or 0) == 0 }}>
+        <summary>Recalcular con otros datos del contador</summary>
+        <form method="post" action="{{ url_for('recalcular', cid=c.id) }}" data-espera="Recalculando…">
+          <label class="campo">Remanente al inicio del mes <input name="remanente_inicio" inputmode="decimal" value="{{ '{:,.2f}'.format(c.remanente_inicio or 0) }}" required></label>
+          <label class="campo">Saldo a favor que se acredita <input name="acreditado" inputmode="decimal" value="{{ '{:,.2f}'.format(c.acreditado or 0) }}"></label>
+          <label class="campo">Ajuste DR 59 + DR 67 <input name="ajuste_l57" inputmode="decimal" value="{{ '{:,.2f}'.format(c.ajuste_l57 or 0) }}"></label>
+          <label class="campo">Notas <input name="notas" value="{{ c.notas or '' }}"></label>
+          <button class="boton" type="submit">Recalcular con los mismos archivos</button>
+        </form>
+      </details>
+
+      {% if not c.definitivo %}
+      <form method="post" action="{{ url_for('definitivo', cid=c.id) }}" class="separado">
+        <button class="boton secundario ancho" type="submit">Marcar como definitivo (el que se declara)</button>
+        <small class="gris">Su remanente al cierre se propone como remanente inicial del mes siguiente.</small>
+      </form>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('eliminar', cid=c.id) }}" class="separado"
+            data-confirmar="¿Eliminar este cálculo de {{ (c|periodo)|lower }} ({{ c.creado_en.strftime('%d/%m/%Y %H:%M') }})?{{ ' Es el DEFINITIVO del mes.' if c.definitivo }} Se borran también su PT IVA y sus archivos de entrada. No se puede deshacer.">
+        <input type="hidden" name="desde" value="calculo">
+        <button class="boton peligro ancho" type="submit">Eliminar este cálculo</button>
+      </form>
+    </div>
+
+    <div class="tarjeta">
+      <h2>Archivos usados</h2>
+      <ul class="checklist">
+        {% for a in c.archivos %}
+        <li class="si"><span class="icono">✓</span><div><strong>{{ a.nombre_tipo }}</strong>
+          <div class="detalle">{{ a.archivo }}, hoja <em>{{ a.hoja }}</em></div>
+          <div class="detalle gris">{{ a.resumen }}</div></div></li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    {% if otros|length > 1 %}
+    <div class="tarjeta">
+      <h2>Otros cálculos de este mes</h2>
+      <ul class="archivos">
+        {% for o in otros %}<li>
+          <a href="{{ url_for('calculo', cid=o.id) }}">{{ o.creado_en.strftime('%d/%m %H:%M') }}</a>
+          · {{ o.iva_trasladado|pesos }} / {{ o.iva_acreditable|pesos }}
+          {% if o.definitivo %}<span class="definitivo">Definitivo</span>{% endif %}
+          {% if o.id == c.id %}<span class="gris">(este)</span>{% else %}
+          <form method="post" action="{{ url_for('eliminar', cid=o.id) }}" class="en-linea"
+                data-confirmar="¿Eliminar el cálculo del {{ o.creado_en.strftime('%d/%m/%Y %H:%M') }}?{{ ' Es el DEFINITIVO del mes.' if o.definitivo }} Se borran también su PT IVA y sus archivos de entrada. No se puede deshacer.">
+            <input type="hidden" name="desde" value="calculo">
+            <button type="submit" class="enlace-peligro">eliminar</button>
+          </form>{% endif %}
+        </li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

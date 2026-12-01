@@ -1,0 +1,3 @@
+# Solo para armar el programa de escritorio (instalador\construir.bat), no para iniciar.bat
+pywebview>=6.2
+pyinstaller>=6.10

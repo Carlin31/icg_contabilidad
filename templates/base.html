@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Contabilidad ICG{% endblock %} · Contabilidad ICG</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" sizes="16x16 32x32 48x48">
+  <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head>
+<body>
+  <header class="barra">
+    <a class="marca" href="{{ url_for('inicio') }}">
+      <span class="logo">ICG</span>
+      <span>Contabilidad<small>Integradora Comercial del Golfo</small></span>
+    </a>
+    <nav>
+      <a href="{{ url_for('inicio') }}" class="{{ 'activo' if request.endpoint in ('inicio', 'calculo') }}">Historial</a>
+      <a href="{{ url_for('nuevo') }}" class="{{ 'activo' if request.endpoint in ('nuevo', 'nuevo_subir') or (request.endpoint or '').startswith('lote') }}">Calcular un mes</a>
+    </nav>
+  </header>
+
+  <main>
+    {% with mensajes = get_flashed_messages(with_categories=true) %}
+      {% for cat, m in mensajes %}<div class="aviso aviso-{{ cat }}">{{ m }}</div>{% endfor %}
+    {% endwith %}
+    {% block contenido %}{% endblock %}
+  </main>
+
+  <div id="cargando" class="cargando" hidden>
+    <div class="caja-cargando">
+      <div class="rueda"></div>
+      <p id="cargando-texto">Calculando el IVA en Excel…</p>
+      <small>Tarda menos de un minuto. No cierres esta ventana.</small>
+    </div>
+  </div>
+  <script>
+    document.querySelectorAll('form[data-confirmar]').forEach(f => f.addEventListener('submit', e => {
+      if (!confirm(f.dataset.confirmar)) e.preventDefault();
+    }));
+    document.querySelectorAll('form[data-espera]').forEach(f => f.addEventListener('submit', () => {
+      document.getElementById('cargando-texto').textContent = f.dataset.espera;
+      document.getElementById('cargando').hidden = false;
+    }));
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

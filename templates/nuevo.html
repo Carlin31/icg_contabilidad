@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block titulo %}Calcular IVA{% endblock %}
+{% block contenido %}
+<ol class="pasos"><li class="actual">1. Mes y archivos</li><li>2. Revisión y datos del contador</li><li>3. Resultado</li></ol>
+
+<form method="post" enctype="multipart/form-data" class="tarjeta" data-espera="Revisando los archivos…">
+  <h1>¿Qué mes vas a calcular?</h1>
+  <div class="fila">
+    <label>Mes
+      <select name="mes">{% for nombre in MESES %}<option value="{{ loop.index }}" {{ 'selected' if loop.index == mes }}>{{ nombre }}</option>{% endfor %}</select>
+    </label>
+    <label>Año <input type="number" name="anio" value="{{ anio }}" min="2020" max="2100"></label>
+  </div>
+
+  <h2>Sube los archivos del mes</h2>
+  <p class="sub">Puedes subirlos todos juntos, en cualquier orden. El sistema reconoce cada uno por su contenido, no por su nombre.</p>
+
+  <label class="zona" id="zona">
+    <input type="file" name="archivos" id="archivos" multiple accept=".xlsx,.xlsm,.xls">
+    <strong>Arrastra aquí los archivos</strong>
+    <span>o haz clic para buscarlos</span>
+    <ul id="lista"></ul>
+  </label>
+
+  <details class="ayuda">
+    <summary>¿Qué archivos se necesitan?</summary>
+    <ul>
+      {% for t in ORDEN_TIPOS %}<li><strong>{{ TIPOS[t][0] }}</strong>: {{ TIPOS[t][3] }}</li>{% endfor %}
+    </ul>
+    <p>La balanza y el auxiliar pueden venir en el mismo archivo; las ventas cobradas de ICG1 y de ICG2 vienen en el mismo reporte.</p>
+  </details>
+
+  <div class="acciones"><button class="boton grande" type="submit">Revisar archivos</button></div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+  const zona = document.getElementById('zona'), input = document.getElementById('archivos'), lista = document.getElementById('lista');
+  const pintar = () => { lista.innerHTML = ''; [...input.files].forEach(f => { const li = document.createElement('li'); li.textContent = f.name; lista.appendChild(li); }); };
+  input.addEventListener('change', pintar);
+  ['dragenter','dragover'].forEach(e => zona.addEventListener(e, ev => { ev.preventDefault(); zona.classList.add('encima'); }));
+  ['dragleave','drop'].forEach(e => zona.addEventListener(e, ev => { ev.preventDefault(); zona.classList.remove('encima'); }));
+  zona.addEventListener('drop', ev => { input.files = ev.dataTransfer.files; pintar(); });
+</script>
+{% endblock %}

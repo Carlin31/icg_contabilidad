@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block titulo %}Historial de IVA{% endblock %}
+{% block contenido %}
+<section class="encabezado">
+  <div>
+    <h1>Cálculo mensual de IVA</h1>
+    <p class="sub">Sube los archivos que manda el contador. El sistema arma el PT IVA SAT y revisa que todo cuadre.</p>
+  </div>
+  <a href="{{ url_for('nuevo') }}" class="boton grande">Calcular IVA de un mes</a>
+</section>
+
+{% for t in anios %}
+<section class="calendario" aria-label="Meses de {{ t.anio }}">
+  <h2 class="anio">{{ t.anio }}</h2>
+  <ol class="tira">
+    {% for d in t.celdas %}
+    <li class="mes mes-{{ d.estado }}">
+      {% if d.estado == 'hecho' %}{% set c = d.c %}
+        <a href="{{ url_for('calculo', cid=c.id) }}">
+          <span class="nombre">{{ d.corto }}</span>
+          <span class="marca-revision {{ 'ok' if c.todo_ok else 'mal' }}" title="{{ 'Todo cuadra' if c.todo_ok else 'Hay alertas' }}">{{ '✓' if c.todo_ok else '✗' }}</span>
+          {% if c.saldo_final is not none %}
+            <span class="saldo {{ 'cargo' if c.saldo_final > 0 else 'favor' }}">{{ (c.saldo_final|abs)|pesos }}</span>
+            <span class="nota">{{ 'a cargo' if c.saldo_final > 0 else 'a favor' }}{{ '' if c.definitivo else ', borrador' }}</span>
+          {% endif %}
+        </a>
+      {% elif d.estado == 'toca' %}
+        <a href="{{ url_for('nuevo', mes=d.mes, anio=t.anio) }}">
+          <span class="nombre">{{ d.corto }}</span>
+          <span class="saldo">Calcular</span>
+          <span class="nota">Pendiente</span>
+        </a>
+      {% elif d.estado == 'sin' %}
+        <a href="{{ url_for('nuevo', mes=d.mes, anio=t.anio) }}" title="Calcular {{ MESES[d.mes - 1]|lower }} {{ t.anio }}">
+          <span class="nombre">{{ d.corto }}</span>
+          <span class="nota">Calcular</span>
+        </a>
+      {% else %}
+        <span class="nombre">{{ d.corto }}</span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endfor %}
+
+{% if not meses %}
+  <div class="hoja vacio">
+    <h2>Todavía no hay meses calculados</h2>
+    <p>Elige el mes en el calendario de arriba o usa <a href="{{ url_for('nuevo') }}">Calcular IVA de un mes</a>.</p>
+  </div>
+{% else %}
+<h2 class="titulo-seccion">Historial</h2>
+<div class="hoja">
+<table class="tabla libro">
+  <thead>
+    <tr><th>Mes</th><th class="num">IVA trasladado</th><th class="num">IVA acreditable</th>
+        <th class="num">Saldo final</th><th>Revisión</th><th>Estado</th><th><span class="oculto">Acciones</span></th></tr>
+  </thead>
+  <tbody>
+  {% for m in meses %}{% set c = m.principal %}
+    <tr>
+      <td><a class="mes-enlace" href="{{ url_for('calculo', cid=c.id) }}">{{ c|periodo }}</a>
+        {% if m.todos|length > 1 %}<small class="gris">{{ m.todos|length }} cálculos</small>{% endif %}</td>
+      <td class="num">{{ c.iva_trasladado|pesos }}</td>
+      <td class="num">{{ c.iva_acreditable|pesos }}</td>
+      <td class="num">
+        {% if c.saldo_final is not none %}
+          {% if c.saldo_final > 0 %}<span class="cargo">{{ c.saldo_final|pesos }}</span> <small class="gris">a cargo</small>
+          {% else %}<span class="favor">{{ (-c.saldo_final)|pesos }}</span> <small class="gris">a favor</small>{% endif %}
+        {% endif %}
+      </td>
+      <td>{% if c.todo_ok %}<span class="tick ok">✓ Todo cuadra</span>{% else %}<span class="tick mal">✗ Hay alertas</span>{% endif %}</td>
+      <td>{% if c.definitivo %}<span class="definitivo">Definitivo</span>{% else %}<span class="borrador">Borrador</span>{% endif %}</td>
+      <td class="acciones">
+        <a href="{{ url_for('calculo', cid=c.id) }}">Ver</a>
+        {% if m.todos|length == 1 %}
+        <form method="post" action="{{ url_for('eliminar', cid=c.id) }}"
+              data-confirmar="¿Eliminar el cálculo de {{ (c|periodo)|lower }} ({{ c.creado_en.strftime('%d/%m/%Y %H:%M') }})?{{ ' Es el DEFINITIVO del mes.' if c.definitivo }} Se borran también su PT IVA y sus archivos de entrada. No se puede deshacer.">
+          <button type="submit" class="enlace-peligro">Eliminar</button>
+        </form>
+        {% else %}
+        <small class="gris" title="Este mes tiene varios cálculos: ábrelo para elegir cuál eliminar">elimina desde «Ver»</small>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endblock %}

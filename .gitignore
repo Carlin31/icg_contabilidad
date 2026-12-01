@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+datos/
+~$*
+build/
+
+# Información de ICG: nunca al repositorio (es público)
+*.xlsx
+*.xlsm
+*.xls
+*.xltx
+plantilla/
+scripts/referencia_*.json
+*.log
+*.db
+diagnostico.txt

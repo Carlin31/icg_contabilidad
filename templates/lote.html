@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block titulo %}Revisar archivos{% endblock %}
+{% block contenido %}
+<ol class="pasos"><li class="hecho">1. Mes y archivos</li><li class="actual">2. Revisión y datos del contador</li><li>3. Resultado</li></ol>
+
+<section class="encabezado">
+  <div>
+    <h1>IVA de {{ MESES[mes-1]|lower }} {{ anio }}</h1>
+    <form method="get" class="fila chica">
+      <label>Cambiar mes
+        <select name="mes" onchange="this.form.submit()">{% for n in MESES %}<option value="{{ loop.index }}" {{ 'selected' if loop.index == mes }}>{{ n }}</option>{% endfor %}</select>
+      </label>
+      <label>Año <input type="number" name="anio" value="{{ anio }}" onchange="this.form.submit()"></label>
+    </form>
+  </div>
+</section>
+
+<div class="columnas">
+<div>
+  <div class="tarjeta">
+    <h2>Archivos reconocidos</h2>
+    <ul class="checklist">
+      {% for t in ORDEN_TIPOS %}{% set b = rev.bloques.get(t) %}
+      <li class="{{ 'si' if b else 'no' }}{{ ' alerta' if b and b.avisos }}">
+        <span class="icono">{% if not b %}✕{% elif b.avisos %}!{% else %}✓{% endif %}</span>
+        <div>
+          <strong>{{ TIPOS[t][0] }}</strong>
+          {% if b %}
+            <div class="detalle">{{ b.archivo }}, hoja <em>{{ b.hoja }}</em></div>
+            {% if b.resumen %}<div class="detalle gris">{{ b.resumen }}</div>{% endif %}
+            {% for a in b.avisos %}<div class="detalle naranja">{{ a }}</div>{% endfor %}
+          {% else %}
+            <div class="detalle rojo">Falta. Normalmente viene en: {{ TIPOS[t][3] }}</div>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% for e in rev.errores %}<div class="aviso aviso-error">{{ e }}</div>{% endfor %}
+
+    {% if rev.descartados or rev.archivos_sin_uso %}
+    <details class="ayuda">
+      <summary>Hojas y archivos que no se usaron ({{ rev.descartados|length + rev.archivos_sin_uso|length }})</summary>
+      <ul>
+        {% for a, h, motivo in rev.descartados %}<li><strong>{{ a }}</strong> / {{ h }}: {{ motivo }}</li>{% endfor %}
+        {% for a, motivo in rev.archivos_sin_uso %}<li><strong>{{ a }}</strong>: {{ motivo }}</li>{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+  </div>
+
+  <div class="tarjeta">
+    <h2>Archivos subidos</h2>
+    <ul class="archivos">
+      {% for a in archivos %}
+      <li>{{ a }}
+        <form method="post" action="{{ url_for('lote_quitar', lote=lote, mes=mes, anio=anio) }}">
+          <input type="hidden" name="archivo" value="{{ a }}"><button class="enlace" type="submit">Quitar</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('lote_agregar', lote=lote, mes=mes, anio=anio) }}" class="fila" data-espera="Revisando los archivos…">
+      <input type="file" name="archivos" multiple accept=".xlsx,.xlsm,.xls" required>
+      <button class="boton secundario" type="submit">Agregar archivos</button>
+    </form>
+  </div>
+</div>
+
+<form method="post" action="{{ url_for('lote_calcular', lote=lote, mes=mes, anio=anio) }}" class="tarjeta" data-espera="Calculando el IVA…">
+  <h2>Datos que define el contador</h2>
+  {% if capturas.origen %}<p class="sub">Prellenados {{ capturas.origen }}. Cámbialos si el contador indica otra cosa.</p>{% endif %}
+
+  <label class="campo">Remanente de saldo a favor al inicio del mes
+    <input name="remanente_inicio" inputmode="decimal" value="{{ '{:,.2f}'.format(capturas.remanente_inicio) if capturas.remanente_inicio is not none }}" required>
+    <small>Es el remanente al cierre del mes anterior.</small>
+  </label>
+  <label class="campo">Saldo a favor que se acredita este mes
+    <input name="acreditado" inputmode="decimal" value="{{ '{:,.2f}'.format(capturas.acreditado or 0) }}">
+    <small>Escríbelo en positivo. Si no sabes cuánto, déjalo en 0: el resultado te dirá el máximo que se puede acreditar.</small>
+  </label>
+  <label class="campo">Ajuste DR 59 ICG1 + DR 67 ICG2
+    <input name="ajuste_l57" inputmode="decimal" value="{{ '{:,.2f}'.format(capturas.ajuste_l57 or 0) }}">
+    <small>Nota al margen de la hoja IVA; no cambia el saldo.</small>
+  </label>
+  <label class="campo">Notas (opcional)
+    <textarea name="notas" rows="2" placeholder="Ej. balanza corregida del 20-11"></textarea>
+  </label>
+
+  {% if rev.completo %}
+    <button class="boton grande ancho" type="submit">Calcular IVA</button>
+  {% else %}
+    <button class="boton grande ancho" type="submit" disabled>Calcular IVA</button>
+    <p class="rojo">Faltan archivos. Agrégalos a la izquierda para poder calcular.</p>
+  {% endif %}
+</form>
+</div>
+{% endblock %}

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Calculadora de contabilidad: cuerpo azul, pantalla con "%", teclas y "=" en verde -->
+  <rect x="6" y="2" width="52" height="60" rx="9" fill="#1f4e79"/>
+  <rect x="13" y="9" width="38" height="15" rx="3" fill="#e8f0f8"/>
+  <text x="46" y="21.5" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700"
+        text-anchor="end" fill="#1f4e79">%</text>
+  <g fill="#fff">
+    <rect x="13" y="30" width="10" height="8" rx="2"/>
+    <rect x="27" y="30" width="10" height="8" rx="2"/>
+    <rect x="13" y="42" width="10" height="8" rx="2"/>
+    <rect x="27" y="42" width="10" height="8" rx="2"/>
+    <rect x="13" y="54" width="24" height="3" rx="1.5" opacity=".55"/>
+  </g>
+  <rect x="41" y="30" width="10" height="27" rx="2" fill="#2fa865"/>
+  <rect x="43.5" y="40" width="5" height="2" rx="1" fill="#fff"/>
+  <rect x="43.5" y="45" width="5" height="2" rx="1" fill="#fff"/>
+</svg>
